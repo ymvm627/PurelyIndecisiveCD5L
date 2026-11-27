@@ -92,7 +92,7 @@ public class InventoryScreen {
     /** Builds the search/filter bar and configures the centered Inventory TableView. */
     private HBox buildFiltersAndTable(System agriSystem, User currentUser) {
         TextField searchField = new TextField();
-        searchField.setPromptText("Search products...");
+        searchField.setPromptText("Search by product name or ID...");
         searchField.setStyle(Dashboard.INPUT_STYLE);
         HBox.setHgrow(searchField, Priority.ALWAYS);
 
@@ -113,6 +113,13 @@ public class InventoryScreen {
         inventoryTable = new TableView<>();
         VBox.setVgrow(inventoryTable, Priority.ALWAYS);
 
+        // 0. Product ID Column
+        TableColumn<InventoryItem, String> idCol = new TableColumn<>("ID");
+        idCol.setPrefWidth(70);
+        idCol.setCellValueFactory(d -> new SimpleStringProperty("#" + d.getValue().getProductId()));
+        idCol.setStyle("-fx-alignment: CENTER;");
+
+        
         // 1. Product Name + Thumbnail Column 
         TableColumn<InventoryItem, InventoryItem> nameCol = new TableColumn<>("Product Name");
         nameCol.setPrefWidth(240);
@@ -241,6 +248,7 @@ public class InventoryScreen {
             }
         });
 
+        inventoryTable.getColumns().add(idCol);
         inventoryTable.getColumns().add(nameCol);
         inventoryTable.getColumns().add(sizeCol);
         inventoryTable.getColumns().add(catCol);
@@ -249,22 +257,24 @@ public class InventoryScreen {
         inventoryTable.getColumns().add(actionCol);
         inventoryTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        // Live Search & Filter
         Runnable applyFilters = () -> {
-            String q = searchField.getText().trim().toLowerCase();
+            String q = searchField.getText().trim().toLowerCase().replace("#", "");
             String c = categoryBox.getValue();
             String s = statusBox.getValue();
 
             inventoryTable.getItems().clear();
             for (InventoryItem item : agriSystem.getInventoryManagement().getInventoryList()) {
-                boolean matchText = item.getProductName().toLowerCase().contains(q);
+                boolean matchName = item.getProductName().toLowerCase().contains(q);
+                boolean matchId = String.valueOf(item.getProductId()).contains(q);
                 boolean matchCat = c.equals("Category") || item.getProduct().getCategory().equals(c);
                 boolean matchStat = s.equals("Stock Status") || item.getStockStatus().equals(s);
-                if (matchText && matchCat && matchStat) {
+
+                if ((matchName || matchId) && matchCat && matchStat) {
                     inventoryTable.getItems().add(item);
                 }
             }
         };
+
         searchField.textProperty().addListener((o, a, b) -> applyFilters.run());
         categoryBox.setOnAction(e -> applyFilters.run());
         statusBox.setOnAction(e -> applyFilters.run());
@@ -432,45 +442,129 @@ public class InventoryScreen {
 
     }
 
+    /** Opens a custom styled modal allowing Managers to add a new product. */
     private void showAddProductDialog(System agriSystem) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Add New Product");
+        Stage popup = new Stage();
+        popup.initModality(Modality.APPLICATION_MODAL);
+        popup.setTitle("Add New Product");
+
+        VBox layout = new VBox(12);
+        layout.setPadding(new Insets(24));
+        layout.setPrefWidth(420);
+        layout.setStyle("-fx-background-color: #F4F2EC;");
+
+        Label title = new Label("Add New Product");
+        title.setFont(dash.titleFont);
+        title.setStyle("-fx-font-size: 20px; -fx-text-fill: #162623;");
+
+        VBox formCard = new VBox(10);
+        formCard.setPadding(new Insets(16));
+        formCard.setStyle(Dashboard.CARD_WHITE);
 
         TextField nameIn = new TextField();
-        nameIn.setPromptText("Product Name");
+        nameIn.setPromptText("e.g., Calamansi Honey Spread");
+        nameIn.setStyle(Dashboard.INPUT_STYLE);
+
         TextField descIn = new TextField();
-        descIn.setPromptText("Description");
+        descIn.setPromptText("Short product description");
+        descIn.setStyle(Dashboard.INPUT_STYLE);
+
         ComboBox<String> catIn = new ComboBox<>();
         catIn.getItems().addAll(Product.SPREADS, Product.JUICES, Product.SNACKS, Product.SYRUPS);
         catIn.setValue(Product.SPREADS);
+        catIn.setMaxWidth(Double.MAX_VALUE);
+        catIn.setStyle(Dashboard.INPUT_STYLE);
+
         TextField sizeIn = new TextField();
-        sizeIn.setPromptText("Size (e.g., 220g)");
+        sizeIn.setPromptText("e.g., 220g or 350mL");
+        sizeIn.setStyle(Dashboard.INPUT_STYLE);
+
         TextField priceIn = new TextField();
-        priceIn.setPromptText("Price (PHP)");
+        priceIn.setPromptText("e.g., 120.00");
+        priceIn.setStyle(Dashboard.INPUT_STYLE);
+
         TextField stockIn = new TextField();
-        stockIn.setPromptText("Initial Stock");
+        stockIn.setPromptText("e.g., 25");
+        stockIn.setStyle(Dashboard.INPUT_STYLE);
 
-        VBox content = new VBox(10, nameIn, descIn, catIn, sizeIn, priceIn, stockIn);
-        content.setPadding(new Insets(15));
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        formCard.getChildren().addAll(
+            makeFieldLabel("Product Name"), nameIn,
+            makeFieldLabel("Description"), descIn,
+            makeFieldLabel("Category"), catIn,
+            makeFieldLabel("Size"), sizeIn,
+            makeFieldLabel("Unit Price (PHP)"), priceIn,
+            makeFieldLabel("Initial Stock"), stockIn
+        );
 
-        dialog.showAndWait().ifPresent(res -> {
-            if (res == ButtonType.OK) {
-                try {
-                    agriSystem.addNewProduct(
-                        nameIn.getText(), descIn.getText(),
-                        Double.parseDouble(priceIn.getText().trim()),
-                        catIn.getValue(), sizeIn.getText(),
-                        Integer.parseInt(stockIn.getText().trim())
-                    );
-                    refreshScreen(agriSystem);
-                } catch (Exception ex) {
-                    Dashboard.showModal("Product Error", ex.getMessage(), true);
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setFont(dash.boldFont);
+        cancelBtn.setStyle(Dashboard.OUTLINE_BTN);
+        cancelBtn.setOnAction(e -> popup.close());
+
+        Button saveBtn = new Button("Save Product");
+        saveBtn.setFont(dash.boldFont);
+        saveBtn.setStyle(Dashboard.PRIMARY_BTN);
+        HBox.setHgrow(saveBtn, Priority.ALWAYS);
+        saveBtn.setMaxWidth(Double.MAX_VALUE);
+
+        saveBtn.setOnAction(e -> {
+            double price;
+            int stock;
+
+            try {
+                price = Double.parseDouble(priceIn.getText().trim().replace(",", ""));
+                if (price <= 0 || price > 100000.0) {
+                    Dashboard.showModal("Invalid Price", "Please enter a valid price between PHP 1 and PHP 100,000.", true);
+                    return;
                 }
+            } catch (NumberFormatException ex) {
+                Dashboard.showModal("Invalid Price", "Please enter a valid numeric price (e.g., 120.00).", true);
+                return;
+            }
+
+            try {
+                stock = Integer.parseInt(stockIn.getText().trim());
+                if (stock < 0 || stock > 10000) {
+                    Dashboard.showModal("Invalid Stock", "Please enter a valid initial stock between 0 and 10,000.", true);
+                    return;
+                }
+            } catch (NumberFormatException ex) {
+                Dashboard.showModal("Invalid Stock", "Please enter a valid whole number between 0 and 10,000.", true);
+                return;
+            }
+
+            try {
+                agriSystem.addNewProduct(
+                    nameIn.getText(),
+                    descIn.getText(),
+                    price,
+                    catIn.getValue(),
+                    sizeIn.getText(),
+                    stock
+                );
+                refreshScreen(agriSystem);
+                popup.close();
+            } catch (Exception ex) {
+                Dashboard.showModal("Product Error", ex.getMessage(), true);
             }
         });
+
+        HBox btnRow = new HBox(10, cancelBtn, saveBtn);
+        layout.getChildren().addAll(title, formCard, btnRow);
+
+        popup.setScene(new Scene(layout));
+        popup.sizeToScene();
+        popup.showAndWait();
     }
+
+    /** Creates a small bold field label for forms. */
+    private Label makeFieldLabel(String text) {
+        Label lbl = new Label(text);
+        lbl.setFont(dash.boldFont);
+        lbl.setStyle("-fx-text-fill: #162623; -fx-font-size: 12px;");
+        return lbl;
+    }
+
     
     /** Opens a modal allowing Managers to add a fixed quantity to every product in inventory. */
     private void showRestockAllModal(System agriSystem) {

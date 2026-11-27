@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.PrintWriter;
 import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,6 +60,7 @@ public class System implements Serializable {
     			ObjectInputStream ois = new ObjectInputStream(fis);
     			System loadedSystem = (System) ois.readObject();
     			ois.close();
+    			loadedSystem.exportReadableFile();
     			return loadedSystem;
     		} catch (IOException | ClassNotFoundException e) {
     			e.printStackTrace();
@@ -75,9 +77,50 @@ public class System implements Serializable {
     		ObjectOutputStream oos = new ObjectOutputStream(fos);
     		oos.writeObject(this);
     		oos.close();
+    		
+    		exportReadableFile();
     	} catch (IOException e) {
     		e.printStackTrace();
     	}
+    }
+    
+    public void exportReadableFile() {
+        try (PrintWriter writer = new PrintWriter("purely_pulpy_readable.txt")) {
+            writer.println("============================================================");
+            writer.println("             PURELY PULPY — SYSTEM DATA RECORD              ");
+            writer.println("============================================================\n");
+
+            writer.println("[ STORE WALLET ]");
+            writer.printf("  Current Balance      : PHP %.2f%n", wallet.getCurrentBalance());
+            writer.printf("  Total Sales Revenue  : PHP %.2f%n", wallet.getTotalSalesRevenue());
+            writer.printf("  Total Cash Donations : PHP %.2f%n%n", wallet.getTotalCashDonations());
+
+            writer.println("[ PRODUCTS & INVENTORY ]");
+            for (inventoryManagement.InventoryItem item : inventoryManagement.getInventoryList()) {
+                Product p = item.getProduct();
+                writer.printf("  #%-4d | %-26s | %-8s | %-8s | PHP %7.2f | Stock: %3d (%s)%n",
+                    p.getId(), p.getName(), p.getSize(), p.getCategory(),
+                    p.getPrice(), item.getStockQuantity(), item.getStockStatus());
+            }
+            writer.println();
+
+            writer.println("[ TRANSACTION FLOW ]");
+            for (Transaction t : transactionManagement.getTransactionList()) {
+                writer.printf("  %-8s | %-16s | %-15s | @%-10s | PHP %8.2f | %-9s | %s%n",
+                    t.getTransactionId(), t.getFormattedTimestamp(), t.getTransactionType(),
+                    t.getClerkUsername(), t.getAmount(), t.getStatusLabel(), t.getTransactionDetails());
+            }
+            writer.println();
+
+            writer.println("[ MANAGER NOTIFICATIONS ]");
+            if (managerNotifications != null) {
+                for (String alert : managerNotifications) {
+                    writer.println("  • " + alert);
+                }
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
     
     

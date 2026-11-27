@@ -63,8 +63,8 @@ public class UserManagement implements Serializable {
 
     // Sets initial Manager and Clerk accounts for immediate testing/demo
     private void setDefaultUsers() {
-        registerUser(new Manager("bubbly", "admin123", "Bubbly"));
-        registerUser(new Clerk("belinda", "clerk123", "Belinda Mariano"));
-        registerUser(new Clerk("donato", "clerk123", "Donato Pangilinan"));
+        registerUser(new Manager("managerb", "admin123", "Manager B"));
+        registerUser(new Clerk("clerkb", "clerk123", "Clerk B"));
+        registerUser(new Clerk("clerkd", "clerk123", "Clerk D"));
     }
 }

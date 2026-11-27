@@ -74,7 +74,7 @@ public class ClerkDashboard extends Dashboard {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         TextField searchField = new TextField();
-        searchField.setPromptText("Search Purely Pulpy products...");
+        searchField.setPromptText("Search by product name or ID...");
         searchField.setPrefWidth(230);
         searchField.setStyle(INPUT_STYLE);
         searchField.textProperty().addListener((o, a, newVal) -> {
@@ -206,9 +206,12 @@ public class ClerkDashboard extends Dashboard {
         descLbl.setPrefHeight(38);
         descLbl.setWrapText(true);
 
-        // Size Pill + Stock Left Row
-        HBox metaRow = new HBox();
+        // Size + ID Pills + Stock Left Row
+        HBox metaRow = new HBox(6);
         metaRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label idLbl = new Label("#" + p.getId());
+        idLbl.setStyle("-fx-background-color: #264E36; -fx-text-fill: #FAF9F5; -fx-padding: 3 8; -fx-background-radius: 6; -fx-font-size: 11px; -fx-font-weight: bold;");
 
         Label sizeLbl = new Label(p.getSize());
         sizeLbl.setStyle("-fx-background-color: #FAF9F5; -fx-text-fill: #162623; -fx-padding: 3 10; -fx-background-radius: 6; -fx-font-size: 11.5px; -fx-font-weight: bold;");
@@ -218,7 +221,7 @@ public class ClerkDashboard extends Dashboard {
 
         Label stockLbl = new Label(item.getStockQuantity() + " left");
         stockLbl.setStyle("-fx-text-fill: #264E36; -fx-font-weight: bold; -fx-font-size: 12px;");
-        metaRow.getChildren().addAll(sizeLbl, sp, stockLbl);
+        metaRow.getChildren().addAll(idLbl, sizeLbl, sp, stockLbl);
 
         // Price Label
         Label priceLbl = new Label(String.format("PHP %.2f", p.getPrice()));
